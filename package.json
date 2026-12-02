@@ -1,6 +1,8 @@
 {
   "name": "weft",
   "private": true,
+  "license": "Apache-2.0",
+  "author": "barbykew",
   "version": "0.1.0",
   "description": "Run several Claude Code sessions side by side with shared project context.",
   "type": "module",

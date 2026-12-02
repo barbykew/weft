@@ -3,6 +3,8 @@ name = "weft"
 version = "0.1.0"
 description = "Run several Claude Code sessions side by side with shared project context."
 edition = "2021"
+license = "Apache-2.0"
+authors = ["barbykew"]
 default-run = "weft"
 
 [build-dependencies]

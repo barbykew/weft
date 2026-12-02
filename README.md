@@ -98,3 +98,13 @@ src/demo/mock.ts         Sample data for the ?demo= screens (never loaded by the
 - Only Windows is supported so far.
 - Token counts in the app are estimates, at about four characters per token.
 - "Add summary" on the brief and "Condense" on a handoff each make one small Haiku request through your Claude Code account. Nothing else in Weft calls a model on its own.
+
+## License
+
+Weft is released under the [Apache License 2.0](LICENSE). You can use, change and share it, including in commercial work, as long as you credit the original:
+
+- keep the [NOTICE](NOTICE) file, which credits barbykew, with any copy or derived work you distribute
+- keep the license and copyright notices
+- say which files you changed
+
+Copyright 2026 barbykew.
