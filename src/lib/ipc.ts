@@ -15,13 +15,16 @@ export interface BriefInfo { text: string; tokens: number; stale: boolean; edite
 export interface ProjectInfo { root: string; name: string; brief: BriefInfo }
 export interface Env { claude: string | null; vibrancy: boolean; hubPort: number }
 
-export interface SpawnArgs { id: string; name: string; color: string; role: string; cols: number; rows: number; seedHandoff?: string | null }
+export interface SpawnArgs {
+  id: string; name: string; color: string; role: string; cols: number; rows: number;
+  seedHandoff?: string | null; model?: string | null; permissionMode?: string | null;
+}
 
 export const api = {
   env: () => invoke<Env>("env_info"),
   openProject: (path: string) => invoke<ProjectInfo>("open_project", { path }),
   board: () => invoke<BoardView>("get_board"),
-  spawn: (a: SpawnArgs, onData: Channel<ArrayBuffer>) => invoke<void>("pane_spawn", { ...a, seedHandoff: a.seedHandoff ?? null, onData }),
+  spawn: (a: SpawnArgs, onData: Channel<ArrayBuffer>) => invoke<void>("pane_spawn", { ...a, seedHandoff: a.seedHandoff ?? null, model: a.model ?? null, permissionMode: a.permissionMode ?? null, onData }),
   write: (id: string, data: string) => invoke<void>("pane_write", { id, data }),
   resize: (id: string, cols: number, rows: number) => invoke<void>("pane_resize", { id, cols, rows }),
   kill: (id: string, forget: boolean) => invoke<void>("pane_kill", { id, forget }),

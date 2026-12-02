@@ -132,6 +132,13 @@ export function PaneGrid() {
                 <Spool color={agent.color} status={statusOf(agent.id)} />
                 <span class="text-[12.5px] font-medium text-linen">{agent.name}</span>
                 <span class="font-cond text-[11.5px] text-linen-3">{agent.role}</span>
+                <Show when={agent.model !== "default" || agent.permissionMode !== "default"}>
+                  <span class="tag !h-[17px] flex-none !px-1.5 !text-[10px]" title="Model and approval mode this agent was started with">
+                    {[agent.model !== "default" ? agent.model : null, agent.permissionMode === "acceptEdits" ? "auto-edit" : agent.permissionMode !== "default" ? agent.permissionMode : null]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </Show>
                 <Show when={(info()?.injectedTokens ?? 0) > 0}>
                   <span class="num text-[10.5px] text-linen-3" title="Shared context Weft injected into this agent">
                     {fmtTokens(info()!.injectedTokens)} ctx

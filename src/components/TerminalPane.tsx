@@ -90,7 +90,17 @@ export function TerminalPane(props: { agent: Agent }) {
     };
     try {
       await api.spawn(
-        { id, name: props.agent.name, color: props.agent.color, role: props.agent.role, cols: term.cols, rows: term.rows, seedHandoff: props.agent.seedHandoff },
+        {
+          id,
+          name: props.agent.name,
+          color: props.agent.color,
+          role: props.agent.role,
+          cols: term.cols,
+          rows: term.rows,
+          seedHandoff: props.agent.seedHandoff,
+          model: props.agent.model === "default" ? null : props.agent.model,
+          permissionMode: props.agent.permissionMode === "default" ? null : props.agent.permissionMode,
+        },
         ch,
       );
     } catch (e) {
@@ -189,7 +199,7 @@ export function TerminalPane(props: { agent: Agent }) {
           <span class="text-[13px] font-medium text-linen">Starting {props.agent.name}</span>
         </div>
         <ul class="pane-boot-steps">
-          <li>Launching Claude Code</li>
+          <li>Launching Claude Code{props.agent.model !== "default" ? ` on ${props.agent.model}` : ""}</li>
           <li>
             Loading the project brief{state.project ? ` · ~${fmtTokens(state.project.brief.tokens)} tokens` : ""}
           </li>

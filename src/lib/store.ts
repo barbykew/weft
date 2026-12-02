@@ -24,7 +24,65 @@ export const dyeName = (hex: string) => DYES.find((d) => d.hex === hex)?.name ??
 export const NAMES = ["Ada", "Anni", "Gunta", "Basile", "Otti", "Kay", "Lenore", "Sheila", "Herman", "Olga", "Benita", "Joseph", "Ethel", "Jack"];
 export const ROLES = ["Generalist", "Frontend", "Backend", "Tests", "Reviewer", "Debugger", "Docs", "Refactor"];
 
-export interface Agent { id: string; name: string; role: string; color: string; seedHandoff?: string | null; epoch: number }
+export type Model = "default" | "fable" | "opus" | "sonnet" | "haiku";
+export type PermissionMode = "default" | "acceptEdits" | "plan" | "auto";
+export const MODELS: { id: Model; label: string; note: string }[] = [
+  { id: "default", label: "Default", note: "Your Claude Code default" },
+  { id: "opus", label: "Opus", note: "Strongest reasoning" },
+  { id: "sonnet", label: "Sonnet", note: "Fast, capable all-rounder" },
+  { id: "haiku", label: "Haiku", note: "Cheapest, quick tasks" },
+];
+export const MODES: { id: PermissionMode; label: string; note: string }[] = [
+  { id: "default", label: "Ask", note: "Asks before edits and commands" },
+  { id: "acceptEdits", label: "Accept edits", note: "Edits files without asking" },
+  { id: "plan", label: "Plan first", note: "Read-only until you approve a plan" },
+  { id: "auto", label: "Auto", note: "Claude decides what needs approval" },
+];
+
+export interface Agent {
+  id: string;
+  name: string;
+  role: string;
+  color: string;
+  model: Model;
+  permissionMode: PermissionMode;
+  seedHandoff?: string | null;
+  epoch: number;
+}
+export type AgentSpec = { name?: string; role?: string; color?: string; model?: Model; permissionMode?: PermissionMode; seedHandoff?: string | null };
+
+/** One-click crews. Mixing models is the cheapest way to run many agents. */
+export const TEAMS: { id: string; name: string; blurb: string; agents: AgentSpec[] }[] = [
+  {
+    id: "feature",
+    name: "Feature crew",
+    blurb: "An Opus lead plans; two Sonnet builders and a Haiku tester follow its notes.",
+    agents: [
+      { role: "Lead", model: "opus", permissionMode: "plan" },
+      { role: "Frontend", model: "sonnet" },
+      { role: "Backend", model: "sonnet" },
+      { role: "Tests", model: "haiku" },
+    ],
+  },
+  {
+    id: "review",
+    name: "Build and review",
+    blurb: "One agent writes the change, a second one reviews it read-only.",
+    agents: [
+      { role: "Builder", model: "sonnet", permissionMode: "acceptEdits" },
+      { role: "Reviewer", model: "opus", permissionMode: "plan" },
+    ],
+  },
+  {
+    id: "bughunt",
+    name: "Bug hunt",
+    blurb: "A debugger chases the cause while a tester writes the failing test.",
+    agents: [
+      { role: "Debugger", model: "opus" },
+      { role: "Tests", model: "sonnet" },
+    ],
+  },
+];
 export interface Toast { id: number; title: string; body?: string; color?: string; kind?: "info" | "warn" | "error" }
 export type Modal = null | "new" | "palette" | "broadcast";
 export type DrawerTab = "board" | "handoffs" | "brief";
@@ -90,12 +148,14 @@ export function nextColor(): string {
   return COLORS.find((c) => !used.has(c)) ?? COLORS[state.agents.length % COLORS.length];
 }
 
-export function addAgent(opts: { name?: string; role?: string; color?: string; seedHandoff?: string | null }) {
+export function addAgent(opts: AgentSpec) {
   const agent: Agent = {
     id: crypto.randomUUID().slice(0, 8),
     name: opts.name?.trim() || nextName(),
     role: opts.role?.trim() || "Generalist",
     color: opts.color || nextColor(),
+    model: opts.model ?? "default",
+    permissionMode: opts.permissionMode ?? "default",
     seedHandoff: opts.seedHandoff ?? null,
     epoch: 0,
   };
@@ -135,15 +195,40 @@ export function focusAgent(id: string | null) {
   queueMicrotask(() => terminals.get(id)?.focus());
 }
 
-/** Toasts on meaningful status transitions. */
+export function startTeam(teamId: string) {
+  const team = TEAMS.find((t) => t.id === teamId);
+  if (!team) return;
+  for (const spec of team.agents) addAgent(spec);
+  setState("focused", state.agents[state.agents.length - team.agents.length]?.id ?? null);
+}
+
+/** Desktop notification, only when Weft is in the background. */
+let notifyReady: Promise<boolean> | null = null;
+async function notify(title: string, body: string) {
+  if (document.hasFocus()) return;
+  try {
+    const n = await import("@tauri-apps/plugin-notification");
+    notifyReady ??= (async () => (await n.isPermissionGranted()) || (await n.requestPermission()) === "granted")();
+    if (await notifyReady) n.sendNotification({ title, body });
+  } catch {
+    /* notifications unavailable */
+  }
+}
+
+/** Toasts (and background notifications) on meaningful status transitions. */
 export function applyBoard(view: BoardView) {
   const prev = new Map(state.view.panes.map((p) => [p.id, p.status]));
   for (const p of view.panes) {
     const before = prev.get(p.id);
     if (!before || before === p.status) continue;
     const unseen = p.id !== state.focused || !document.hasFocus();
-    if (p.status === "waiting") toast({ title: `${p.name} needs your approval`, body: p.role, color: p.color, kind: "warn" }, 6000);
-    else if (before === "busy" && p.status === "idle" && unseen) toast({ title: `${p.name} finished`, body: "Ready for the next prompt", color: p.color });
+    if (p.status === "waiting") {
+      toast({ title: `${p.name} needs your approval`, body: p.activity ?? p.role, color: p.color, kind: "warn" }, 6000);
+      notify(`${p.name} needs your approval`, p.activity ?? `${p.role} is waiting in Weft`);
+    } else if (before === "busy" && p.status === "idle" && unseen) {
+      toast({ title: `${p.name} finished`, body: "Ready for the next prompt", color: p.color });
+      notify(`${p.name} finished`, `${p.role} is ready for the next prompt`);
+    }
   }
   const prevNext = state.view.board.nextId;
   const fresh = view.board.notes.filter((n) => n.id > prevNext);
@@ -172,6 +257,30 @@ export function pushRecent(path: string) {
   } catch {
     /* storage unavailable */
   }
+}
+
+/** Remember which agents ran in each project so the next launch can restore them. */
+const sessionKey = (root: string) => `weft.session.${root.toLowerCase()}`;
+export function saveSession() {
+  if (!state.project || state.agents.length === 0) return;
+  const agents: AgentSpec[] = state.agents.map((a) => ({ name: a.name, role: a.role, color: a.color, model: a.model, permissionMode: a.permissionMode }));
+  try {
+    localStorage.setItem(sessionKey(state.project.root), JSON.stringify(agents));
+  } catch {
+    /* storage unavailable */
+  }
+}
+export function savedSession(root: string): AgentSpec[] {
+  try {
+    return JSON.parse(localStorage.getItem(sessionKey(root)) || "[]");
+  } catch {
+    return [];
+  }
+}
+export function restoreSession() {
+  if (!state.project) return;
+  for (const spec of savedSession(state.project.root)) addAgent(spec);
+  setState("focused", state.agents[0]?.id ?? null);
 }
 
 export async function openProject(path: string) {

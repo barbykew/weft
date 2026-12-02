@@ -21,6 +21,7 @@ pub struct AppState {
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             // The window starts hidden and is shown once the page (with its boot screen) has
             // loaded, so the user never sees an empty frame. Fallback: show it after 4 s anyway.

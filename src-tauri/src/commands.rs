@@ -68,12 +68,21 @@ pub fn pane_spawn(
     cols: u16,
     rows: u16,
     seed_handoff: Option<String>,
+    model: Option<String>,
+    permission_mode: Option<String>,
     on_data: Channel<InvokeResponseBody>,
 ) -> Result<(), String> {
     let root = root_of(&state)?;
     let claude = find_claude().ok_or("Claude Code CLI (`claude`) was not found on PATH. Install it, then restart Weft.")?;
     let hook = launch::hook_exe()?;
-    let l = launch::prepare(&root, &id, &name, &role, &state.hub.hub_addr(), &state.hub.token, &hook)?;
+    let mut l = launch::prepare(&root, &id, &name, &role, &state.hub.hub_addr(), &state.hub.token, &hook)?;
+    // Only pass through values Claude Code accepts; anything else uses the user's defaults.
+    if let Some(m) = model.filter(|m| ["fable", "opus", "sonnet", "haiku"].contains(&m.as_str())) {
+        l.args.extend(["--model".to_string(), m]);
+    }
+    if let Some(p) = permission_mode.filter(|p| ["acceptEdits", "plan", "auto"].contains(&p.as_str())) {
+        l.args.extend(["--permission-mode".to_string(), p]);
+    }
 
     let (program, args) = if is_batch(&claude) {
         let mut a = vec!["/c".to_string(), claude.to_string_lossy().to_string()];

@@ -1,7 +1,26 @@
-import { FolderOpen, Hammer, Megaphone, PanelRight, Plus, Search, StickyNote, ScrollText } from "lucide-solid";
+import { FolderOpen, Hammer, Megaphone, PanelRight, Plus, Search, StickyNote, ScrollText, Users } from "lucide-solid";
 import { createMemo, createSignal, For, onMount, Show, type JSX } from "solid-js";
 import { api, timeAgo } from "../lib/ipc";
-import { addAgent, DYES, dyeName, focusAgent, nextColor, nextName, ROLES, setState, state, statusOf, terminals, toast } from "../lib/store";
+import {
+  addAgent,
+  DYES,
+  dyeName,
+  focusAgent,
+  type Model,
+  MODELS,
+  MODES,
+  nextColor,
+  nextName,
+  type PermissionMode,
+  ROLES,
+  setState,
+  startTeam,
+  state,
+  statusOf,
+  TEAMS,
+  terminals,
+  toast,
+} from "../lib/store";
 import { Spool, statusLabel } from "./StatusRing";
 import { pickProject } from "./Welcome";
 
@@ -49,16 +68,45 @@ function ModalHead(props: { title: string; sub?: string; children?: JSX.Element 
   );
 }
 
+/** A row of joined buttons; the selected option's note is shown under it. */
+function Segmented<T extends string>(props: { options: { id: T; label: string; note: string }[]; value: T; onChange: (v: T) => void }) {
+  const current = () => props.options.find((o) => o.id === props.value);
+  return (
+    <div>
+      <div class="inline-flex overflow-hidden rounded-[3px] border border-rule-2">
+        <For each={props.options}>
+          {(o, i) => (
+            <button
+              class="h-7 px-3 text-[12.5px] transition"
+              classList={{
+                "bg-linen text-ink-1 font-medium": props.value === o.id,
+                "text-linen-2 hover:bg-ink-3 hover:text-linen": props.value !== o.id,
+                "border-l border-rule-2": i() > 0,
+              }}
+              onClick={() => props.onChange(o.id)}
+            >
+              {o.label}
+            </button>
+          )}
+        </For>
+      </div>
+      <div class="mt-1 text-[11.5px] text-linen-3">{current()?.note}</div>
+    </div>
+  );
+}
+
 function NewAgent() {
   const [name, setName] = createSignal(nextName());
   const [role, setRole] = createSignal("Generalist");
   const [color, setColor] = createSignal(nextColor());
   const [seed, setSeed] = createSignal<string | null>(state.newSeed);
+  const [model, setModel] = createSignal<Model>("default");
+  const [mode, setMode] = createSignal<PermissionMode>("default");
   let nameInput!: HTMLInputElement;
   onMount(() => nameInput.select());
 
   const start = () => {
-    addAgent({ name: name(), role: role(), color: color(), seedHandoff: seed() });
+    addAgent({ name: name(), role: role(), color: color(), model: model(), permissionMode: mode(), seedHandoff: seed() });
     setState({ modal: null, newSeed: null });
   };
 
@@ -110,6 +158,16 @@ function NewAgent() {
               onInput={(e) => setRole(e.currentTarget.value || "Generalist")}
             />
           </div>
+        </div>
+
+        <div class="grid grid-cols-[88px_1fr] items-center gap-3">
+          <span class="label">Model</span>
+          <Segmented options={MODELS} value={model()} onChange={setModel} />
+        </div>
+
+        <div class="grid grid-cols-[88px_1fr] items-center gap-3">
+          <span class="label">Approvals</span>
+          <Segmented options={MODES} value={mode()} onChange={setMode} />
         </div>
 
         <div class="grid grid-cols-[88px_1fr] items-center gap-3">
@@ -184,6 +242,14 @@ function Palette() {
         run: () => focusAgent(a.id),
       })),
       { id: "new", group: "Actions", label: "New agent", hint: "Ctrl⇧T", icon: ico(Plus), run: () => setState({ modal: "new", newSeed: null }) },
+      ...TEAMS.map((t) => ({
+        id: `team-${t.id}`,
+        group: "Start a team",
+        label: t.name,
+        hint: t.agents.map((a) => a.role).join(", "),
+        icon: ico(Users),
+        run: () => startTeam(t.id),
+      })),
       { id: "broadcast", group: "Actions", label: "Broadcast a prompt", hint: "Ctrl⇧B", icon: ico(Megaphone), run: () => setState("modal", "broadcast") },
       { id: "board", group: "Actions", label: "Open the board", icon: ico(StickyNote), run: () => setState({ drawer: true, drawerTab: "board" }) },
       { id: "handoffs", group: "Actions", label: "Open handoffs", icon: ico(ScrollText), run: () => setState({ drawer: true, drawerTab: "handoffs" }) },

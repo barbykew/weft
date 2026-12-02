@@ -1,6 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
-import { Plus } from "lucide-solid";
-import { onCleanup, onMount, Show } from "solid-js";
+import { createEffect, onCleanup, onMount, Show } from "solid-js";
+import { EmptyLoom } from "./components/EmptyLoom";
 import { Modals } from "./components/Modals";
 import { PaneGrid } from "./components/PaneGrid";
 import { Sidebar } from "./components/Sidebar";
@@ -8,12 +8,17 @@ import { Titlebar } from "./components/Titlebar";
 import { Toasts } from "./components/Toasts";
 import { WeftDrawer } from "./components/WeftDrawer";
 import { Welcome } from "./components/Welcome";
-import { WeaveBand } from "./components/WeaveBand";
 import { Selvedge } from "./components/Selvedge";
-import { api, type BoardView, fmtTokens } from "./lib/ipc";
-import { applyBoard, closeAgent, focusAgent, setState, state } from "./lib/store";
+import { api, type BoardView } from "./lib/ipc";
+import { applyBoard, closeAgent, focusAgent, saveSession, setState, state } from "./lib/store";
 
 export default function App() {
+  // Remember the running agents per project (name, role, colour, model) for "Restore".
+  createEffect(() => {
+    state.agents.map((a) => `${a.name}${a.role}${a.model}${a.permissionMode}${a.color}`).join();
+    saveSession();
+  });
+
   onMount(async () => {
     const env = await api.env().catch(() => null);
     setState("env", env);
@@ -69,27 +74,7 @@ export default function App() {
           <main class="relative min-w-0 flex-1 bg-ink-1 p-[3px]">
             <Show
               when={state.agents.length > 0}
-              fallback={
-                <div class="flex h-full items-center px-12">
-                  <div class="w-full max-w-[520px]">
-                    <div class="overflow-hidden rounded-[4px] border border-rule">
-                      <WeaveBand picks={10} cell={6} />
-                    </div>
-                    <h2 class="mt-6 font-cond text-[24px] font-semibold leading-tight text-linen">The loom is set up for {state.project!.name}</h2>
-                    <p class="mt-2 max-w-[52ch] text-[13px] leading-relaxed text-linen-2">
-                      Each agent you add starts with a <span class="num text-linen">~{fmtTokens(state.project!.brief.tokens)}</span>-token brief of this repo and whatever the other agents have posted, so it can get to work without re-reading the codebase.
-                    </p>
-                    <div class="mt-5 flex items-center gap-3">
-                      <button class="btn btn-primary h-9 px-4" onClick={() => setState({ modal: "new", newSeed: null })}>
-                        <Plus size={15} stroke-width={2} /> Start the first agent
-                      </button>
-                      <span class="text-[12px] text-linen-3">
-                        or press <span class="kbd">Ctrl⇧T</span>
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              }
+              fallback={<EmptyLoom />}
             >
               <PaneGrid />
             </Show>
