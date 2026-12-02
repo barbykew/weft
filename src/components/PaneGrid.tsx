@@ -139,11 +139,6 @@ export function PaneGrid() {
                       .join(" · ")}
                   </span>
                 </Show>
-                <Show when={(info()?.injectedTokens ?? 0) > 0}>
-                  <span class="num text-[10.5px] text-linen-3" title="Shared context Weft injected into this agent">
-                    {fmtTokens(info()!.injectedTokens)} ctx
-                  </span>
-                </Show>
                 <div class="ml-1 flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
                   <Show when={info()?.activity && statusOf(agent.id) !== "exited"}>
                     <span

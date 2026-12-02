@@ -10,4 +10,13 @@ import "./styles.css";
 import { render } from "solid-js/web";
 import App from "./App";
 
-render(() => <App />, document.getElementById("root")!);
+// `?demo=<scene>` swaps in a fake backend with sample data (used for README screenshots).
+const demo = new URLSearchParams(location.search).get("demo");
+if (demo) {
+  const m = await import("./demo/mock");
+  m.install();
+  render(() => <App />, document.getElementById("root")!);
+  m.play(demo);
+} else {
+  render(() => <App />, document.getElementById("root")!);
+}

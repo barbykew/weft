@@ -2,6 +2,7 @@ import { CornerDownLeft, Loader2, Play, Trash2, X } from "lucide-solid";
 import { createEffect, createSignal, For, on, Show } from "solid-js";
 import { api, type BriefInfo, fmtTokens, timeAgo } from "../lib/ipc";
 import { addAgent, setState, state, toast } from "../lib/store";
+import { Md } from "./Md";
 import { PunchStrip } from "./StatusRing";
 
 const TABS = [
@@ -172,7 +173,7 @@ function HandoffsTab() {
                   <span class="font-cond text-linen-3">{h.role}</span>
                   <span class="ml-auto text-[11px] text-linen-3">{timeAgo(h.ts)}</span>
                 </header>
-                <div class="md-pre selectable num max-h-[220px] overflow-auto rounded-[3px] border border-rule bg-ink-0 p-2.5 text-[11.5px] leading-relaxed text-linen-2">{h.summary}</div>
+                <div class="selectable scroll max-h-[240px] overflow-auto rounded-[3px] border border-rule bg-ink-0 p-2.5 text-[12px] leading-relaxed text-linen-2"><Md text={h.summary} /></div>
                 <div class="mt-2 flex items-center gap-1.5">
                   <button class="btn btn-primary h-7 px-2.5 text-[12px]" onClick={() => addAgent({ role: h.role, seedHandoff: h.id })}>
                     <Play size={11} stroke-width={2} /> Continue in a new agent

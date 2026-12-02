@@ -2,7 +2,7 @@
   "name": "weft",
   "private": true,
   "version": "0.1.0",
-  "description": "Many agents, one thread of context. Run Claude Code agents side by side with shared context.",
+  "description": "Run several Claude Code sessions side by side with shared project context.",
   "type": "module",
   "scripts": {
     "hook": "node scripts/build-hook.mjs",

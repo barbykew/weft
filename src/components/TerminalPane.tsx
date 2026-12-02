@@ -115,7 +115,8 @@ export function TerminalPane(props: { agent: Agent }) {
       fontSize: 13,
       fontWeight: "400",
       fontWeightBold: "500",
-      lineHeight: 1.15,
+      // The DOM renderer (demo captures) leaves gaps in box-drawing characters above 1.0.
+      lineHeight: (window as { __WEFT_NO_WEBGL__?: boolean }).__WEFT_NO_WEBGL__ ? 1 : 1.15,
       letterSpacing: 0,
       cursorBlink: true,
       cursorStyle: "bar",
@@ -132,7 +133,7 @@ export function TerminalPane(props: { agent: Agent }) {
     term.loadAddon(uni);
     term.unicode.activeVersion = "11";
     term.open(host);
-    try {
+    if (!(window as { __WEFT_NO_WEBGL__?: boolean }).__WEFT_NO_WEBGL__) try {
       const gl = new WebglAddon();
       gl.onContextLoss(() => gl.dispose());
       term.loadAddon(gl);

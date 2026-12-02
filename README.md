@@ -1,74 +1,100 @@
 # Weft
 
-**Many agents, one thread of context.**
+Weft is a Windows desktop app for running several Claude Code sessions side by side in one window. The sessions share what they know about the project, so a new one doesn't spend its first few thousand tokens reading the repo again.
 
-Weft is a fast Windows desktop app that runs several [Claude Code](https://docs.claude.com/en/docs/claude-code) agents side by side, each in its own GPU-rendered terminal. They share one thread of context, so new agents don't burn tokens re-learning the repo.
+![Two agents working in Weft](docs/screenshots/agents.png)
 
-> On a loom, the *weft* is the thread that runs across all the others and ties them into one cloth.
+## What it does
 
-## How it saves tokens
+- Runs each agent as a normal `claude` CLI session in its own terminal pane. Panes can be resized, maximized, restarted and closed.
+- Gives every new session a short project brief: file layout, stack, scripts and a README excerpt. It is built from the file tree, cached in `.weft/brief.md`, and rebuilt when files are added or removed. You can edit it by hand.
+- Keeps a shared board. Agents post findings with a `post_note` tool, and the other agents get new notes along with their next prompt. You can post notes too.
+- Tracks which files each agent is editing. If a second agent tries to edit a file another one holds, Claude Code asks you before it goes ahead.
+- Writes a handoff when an agent exits: what it was asked, which files it changed and where it stopped. You can start a new agent from a handoff instead of resuming the old transcript.
+- Shows what each agent is doing right now (reading a file, running a command, waiting for approval) and sends a Windows notification when one needs you.
+- Lets you pick the model and approval mode per agent, and start a preset team, for example an Opus lead with two Sonnet agents and a Haiku tester.
 
-| Layer | What it is | When an agent gets it |
-|---|---|---|
-| **Project brief** | A ~1.5k-token repo map (stack, commands, layout, entry points, README excerpt), built from the file tree for free. It is cached in `.weft/brief.md` and rebuilt only when files are added or removed. | Injected once, at session start (SessionStart hook) |
-| **Team board** | Short findings the agents post (`post_note`), plus which files each agent is editing | The latest notes at start; afterwards, only the new ones on each prompt (UserPromptSubmit hook) |
-| **Hub MCP tools** | `search_notes`, `post_note`, `file_summary` (an outline of a file with line numbers), `claim_files`, `release_files`, `who_is_editing`, `list_agents`, `get_handoff`, `get_brief` | On demand only |
-| **Handoffs** | A short summary written from an agent's transcript when it exits. It can optionally be condensed with one tool-less Haiku call. | "Continue in new agent" starts a fresh agent from it, instead of resuming a giant transcript |
+## Screenshots
 
-It also coordinates the agents. Each edit auto-claims the file. If another live agent already holds that file, Claude asks you before editing it.
+| | |
+|---|---|
+| ![Start screen](docs/screenshots/welcome.png) | ![Team presets and session restore](docs/screenshots/teams.png) |
+| ![New agent dialog](docs/screenshots/new-agent.png) | ![Handoffs panel](docs/screenshots/handoffs.png) |
 
-Weft never touches your global Claude config. Each pane is launched with its own `--settings` (hooks), `--mcp-config` (the local Hub) and `--append-system-prompt`. All of these live in `<project>/.weft/`, and Weft adds that folder to `.git/info/exclude`.
+The screenshots use a sample project and scripted terminal sessions. To see the same screens, run `npm run vite` and open `http://localhost:1420/?demo=agents`. The other scenes are `welcome`, `teams`, `new-agent` and `handoffs`.
 
-## Stack
+## Requirements
 
-- **Tauri 2 (Rust)**: native WebView2, small installer, low RAM.
-  - `portable-pty` (ConPTY) streams raw bytes to the UI over a Tauri Channel, coalesced every 4 ms.
-  - `axum` serves the Hub on `127.0.0.1:<random>` with a per-launch bearer token.
-  - Mica window background on Windows 11.
-- **SolidJS + Vite + Tailwind v4**: fine-grained reactivity with no virtual DOM.
-- **xterm.js 6** with the WebGL renderer.
-- **weft-hook**: a tiny std-only Rust binary (a Tauri sidecar) that Claude Code hooks call. It starts in milliseconds.
+- Windows 10 or 11
+- [Claude Code](https://docs.claude.com/en/docs/claude-code) installed and signed in, with `claude` on your PATH
 
-## Develop
+To build from source you also need Rust (MSVC toolchain) and Node 20 or newer.
 
-Prerequisites:
-- Rust (MSVC toolchain)
-- Node 20+
-- Claude Code CLI (`claude`) on PATH
+## Build and run
 
 ```powershell
+git clone https://github.com/barbykew/weft
+cd weft
 npm install
 npm run tauri dev
 ```
 
-Build installers (NSIS and MSI):
+To build an installer:
 
 ```powershell
 npm run tauri build
 ```
 
-## Shortcuts
+The installer is written to `src-tauri/target/release/bundle/nsis/`.
+
+## How it works
+
+Weft starts each pane like this:
+
+```
+claude --settings .weft/panes/<id>/settings.json \
+       --mcp-config .weft/panes/<id>/mcp.json \
+       --append-system-prompt "<agent name, role and how to use the board>" \
+       --session-id <uuid>
+```
+
+- `settings.json` registers Claude Code hooks that call `weft-hook.exe`, a small Rust program that forwards each hook event to Weft over localhost.
+  - `SessionStart` returns the brief, recent board notes and any handoff as extra context.
+  - `UserPromptSubmit` adds notes posted since the agent's last prompt.
+  - `PreToolUse` and `PostToolUse` update the agent's activity and record file claims.
+  - `Notification`, `Stop` and `SessionEnd` drive the status shown in the sidebar and write handoffs.
+- `mcp.json` points at an MCP server Weft runs on `127.0.0.1`, on a random port with a token that changes every launch. Its tools are `get_brief`, `search_notes`, `post_note`, `file_summary`, `claim_files`, `release_files`, `who_is_editing`, `list_agents` and `get_handoff`.
+- Your global Claude Code settings are not touched. Per-project state lives in `.weft/` inside the project, and Weft adds that folder to `.git/info/exclude` so it stays out of git.
+
+## Keyboard shortcuts
 
 | Keys | Action |
 |---|---|
 | Ctrl+Shift+P | Command palette |
 | Ctrl+Shift+T | New agent |
-| Ctrl+Shift+B | Broadcast a prompt to agents |
-| Ctrl+Shift+D | Toggle The Weft panel |
-| Ctrl+Shift+M | Maximize / restore the focused pane |
+| Ctrl+Shift+B | Send one prompt to several agents |
+| Ctrl+Shift+D | Show or hide the side panel |
+| Ctrl+Shift+M | Maximize or restore the focused pane |
 | Ctrl+Shift+W | Close the focused agent |
-| Alt+1…9 | Focus agent N |
-| Shift+Enter | Newline in Claude's prompt |
+| Alt+1 to Alt+9 | Focus agent 1 to 9 |
+| Shift+Enter | New line in Claude's prompt |
 
-## Layout
+## Project layout
 
 ```
-src/                  SolidJS UI (Titlebar, Sidebar, PaneGrid, TerminalPane, WeftDrawer, Modals)
+src/                     Interface (SolidJS, Tailwind, xterm.js)
 src-tauri/src/
-  pty.rs              ConPTY sessions + batched streaming
-  hub.rs              Hub: MCP server, hook endpoints, board (notes/claims/handoffs)
-  brief.rs            repo scan → project brief, file outlines
-  handoff.rs          transcript → handoff summary
-  launch.rs           per-pane settings.json / mcp.json / argv
-crates/weft-hook/     the hook bridge binary
+  pty.rs                 Terminal sessions (ConPTY) and output streaming
+  hub.rs                 MCP server, hook endpoints, board, claims, handoffs
+  brief.rs               Builds the project brief and file outlines
+  handoff.rs             Turns a transcript into a handoff
+  launch.rs              Per-pane settings, MCP config and arguments
+crates/weft-hook/        The hook program Claude Code calls
+src/demo/mock.ts         Sample data for the ?demo= screens (never loaded by the app)
 ```
+
+## Notes
+
+- Only Windows is supported so far.
+- Token counts in the app are estimates, at about four characters per token.
+- "Add summary" on the brief and "Condense" on a handoff each make one small Haiku request through your Claude Code account. Nothing else in Weft calls a model on its own.

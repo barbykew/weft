@@ -55,7 +55,7 @@ export function WeaveBand(props: { picks?: number; cell?: number; class?: string
     };
 
     drawWarp();
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches || !!(window as { __WEFT_DEMO__?: boolean }).__WEFT_DEMO__;
     if (reduce) {
       for (let r = 0; r < picks; r++) drawPick(r, ends);
       return;
